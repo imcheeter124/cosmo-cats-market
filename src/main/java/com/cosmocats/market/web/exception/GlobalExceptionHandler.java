@@ -1,13 +1,15 @@
 package com.cosmocats.market.web.exception;
 
-import com.cosmocats.market.service.exception.CategoryNotFoundException;
-import com.cosmocats.market.service.exception.ProductNotFoundException;
+import com.cosmocats.market.service.exception.InvalidReferenceException;
+import com.cosmocats.market.service.exception.ResourceConflictException;
+import com.cosmocats.market.service.exception.ResourceNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -26,18 +28,33 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 public class GlobalExceptionHandler {
 
     private static final String NOT_FOUND_TYPE = "https://cosmo-cats.market/errors/not-found";
+    private static final String CONFLICT_TYPE = "https://cosmo-cats.market/errors/conflict";
     private static final String VALIDATION_TYPE = "https://cosmo-cats.market/errors/validation";
     private static final String MALFORMED_REQUEST_TYPE = "https://cosmo-cats.market/errors/malformed-request";
     private static final String INTERNAL_ERROR_TYPE = "https://cosmo-cats.market/errors/internal";
 
-    @ExceptionHandler(ProductNotFoundException.class)
-    public ProblemDetail handleProductNotFound(ProductNotFoundException ex, HttpServletRequest request) {
-        return buildProblem(HttpStatus.NOT_FOUND, NOT_FOUND_TYPE, "Product not found", ex.getMessage(), request);
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ProblemDetail handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
+        return buildProblem(HttpStatus.NOT_FOUND, NOT_FOUND_TYPE, "Resource not found", ex.getMessage(), request);
     }
 
-    @ExceptionHandler(CategoryNotFoundException.class)
-    public ProblemDetail handleCategoryNotFound(CategoryNotFoundException ex, HttpServletRequest request) {
-        return buildProblem(HttpStatus.BAD_REQUEST, VALIDATION_TYPE, "Validation failed", ex.getMessage(), request);
+    @ExceptionHandler(InvalidReferenceException.class)
+    public ProblemDetail handleInvalidReference(InvalidReferenceException ex, HttpServletRequest request) {
+        return buildValidationProblem(List.of(ex.getMessage()), request);
+    }
+
+    @ExceptionHandler(ResourceConflictException.class)
+    public ProblemDetail handleConflict(ResourceConflictException ex, HttpServletRequest request) {
+        return buildProblem(HttpStatus.CONFLICT, CONFLICT_TYPE, "Conflict", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataIntegrityViolation(DataIntegrityViolationException ex, HttpServletRequest request) {
+        // Safety net for races the service checks can't see (two requests creating the same thing at once).
+        // The database message is not returned: it contains table and constraint names.
+        log.warn("Constraint violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
+        return buildProblem(HttpStatus.CONFLICT, CONFLICT_TYPE, "Conflict",
+                "The request conflicts with existing data", request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

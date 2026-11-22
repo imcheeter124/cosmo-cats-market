@@ -13,6 +13,7 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,11 +43,12 @@ public class ProductController {
     public ResponseEntity<ProductPage> getAll(
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        Page<Product> products = productService.getPage(page, size);
         List<ProductResponse> content = new ArrayList<>();
-        for (Product product : productService.getPage(page, size)) {
+        for (Product product : products) {
             content.add(productMapper.toResponse(product));
         }
-        return ResponseEntity.ok(new ProductPage(content, page, size, productService.count()));
+        return ResponseEntity.ok(new ProductPage(content, page, size, products.getTotalElements()));
     }
 
     @PostMapping

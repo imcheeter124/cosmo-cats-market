@@ -1,7 +1,7 @@
 package com.cosmocats.market.service;
 
 import com.cosmocats.market.domain.Product;
-import java.util.List;
+import org.springframework.data.domain.Page;
 
 public interface ProductService {
 
@@ -9,9 +9,7 @@ public interface ProductService {
 
     Product getById(Long id);
 
-    List<Product> getPage(int page, int size);
-    
-    long count();
+    Page<Product> getPage(int page, int size);
 
     Product update(Long id, Product product);
 
