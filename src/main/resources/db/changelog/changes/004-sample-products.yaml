@@ -1,0 +1,23 @@
+databaseChangeLog:
+  - changeSet:
+      id: 004-insert-sample-products
+      author: cosmocats
+      context: dev
+      comment: Sample data for local runs only, tests do not use the dev context
+      changes:
+        - insert:
+            tableName: product
+            columns:
+              - column: { name: id, valueNumeric: 1 }
+              - column: { name: name, value: Star Milk }
+              - column: { name: description, value: Fresh milk from the Milky Way }
+              - column: { name: price, valueNumeric: 12.50 }
+              - column: { name: category_id, valueNumeric: 1 }
+        - insert:
+            tableName: product
+            columns:
+              - column: { name: id, valueNumeric: 2 }
+              - column: { name: name, value: Comet Yarn Ball }
+              - column: { name: description, value: Anti-gravity yarn for space cats }
+              - column: { name: price, valueNumeric: 7.00 }
+              - column: { name: category_id, valueNumeric: 2 }

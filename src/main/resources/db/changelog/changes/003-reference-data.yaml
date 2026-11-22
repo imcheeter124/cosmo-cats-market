@@ -1,0 +1,21 @@
+databaseChangeLog:
+  - changeSet:
+      id: 003-insert-categories
+      author: cosmocats
+      comment: Ids 1-3 are below category_seq start value, so they never clash with generated ids
+      changes:
+        - insert:
+            tableName: category
+            columns:
+              - column: { name: id, valueNumeric: 1 }
+              - column: { name: name, value: Cosmic dairy }
+        - insert:
+            tableName: category
+            columns:
+              - column: { name: id, valueNumeric: 2 }
+              - column: { name: name, value: Anti-gravity toys }
+        - insert:
+            tableName: category
+            columns:
+              - column: { name: id, valueNumeric: 3 }
+              - column: { name: name, value: Galactic treats }

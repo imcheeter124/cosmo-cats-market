@@ -1,0 +1,26 @@
+databaseChangeLog:
+  - changeSet:
+      id: 002-unique-product-name-per-category
+      author: cosmocats
+      comment: The same product name can exist in different categories, but only once inside one category
+      changes:
+        - addUniqueConstraint:
+            tableName: product
+            columnNames: category_id, name
+            constraintName: uq_product_category_name
+      rollback:
+        - dropUniqueConstraint:
+            tableName: product
+            constraintName: uq_product_category_name
+
+  - changeSet:
+      id: 002-index-product-name
+      author: cosmocats
+      comment: Speeds up search and sorting by product name
+      changes:
+        - createIndex:
+            indexName: idx_product_name
+            tableName: product
+            columns:
+              - column:
+                  name: name
