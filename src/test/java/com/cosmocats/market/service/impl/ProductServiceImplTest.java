@@ -2,177 +2,206 @@ package com.cosmocats.market.service.impl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 import com.cosmocats.market.domain.Product;
+import com.cosmocats.market.repository.CategoryRepository;
+import com.cosmocats.market.repository.OrderRepository;
+import com.cosmocats.market.repository.ProductRepository;
+import com.cosmocats.market.repository.entity.CategoryEntity;
+import com.cosmocats.market.repository.entity.ProductEntity;
 import com.cosmocats.market.service.exception.CategoryNotFoundException;
+import com.cosmocats.market.service.exception.ProductAlreadyExistsException;
+import com.cosmocats.market.service.exception.ProductInUseException;
 import com.cosmocats.market.service.exception.ProductNotFoundException;
+import com.cosmocats.market.service.mapper.EntityMapper;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
+@ExtendWith(MockitoExtension.class)
 @DisplayName("ProductServiceImpl")
 class ProductServiceImplTest {
 
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private CategoryRepository categoryRepository;
+
+    @Mock
+    private OrderRepository orderRepository;
+
     private ProductServiceImpl productService;
+
+    private final CategoryEntity dairy = category(1L, "Cosmic dairy");
 
     @BeforeEach
     void setUp() {
-        productService = new ProductServiceImpl();
+        productService = new ProductServiceImpl(productRepository, categoryRepository, orderRepository, new EntityMapper());
     }
 
     @Test
-    void shouldAssignSequentialIdsOnCreate() {
-        Product first = productService.create(buildProduct("Star Milk", 1L));
-        Product second = productService.create(buildProduct("Comet Yarn Ball", 2L));
+    void shouldSaveNewProductInItsCategory() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(dairy));
+        when(productRepository.save(any(ProductEntity.class))).thenAnswer(invocation -> withId(invocation.getArgument(0), 52L));
 
-        assertThat(first.getId()).isEqualTo(1L);
-        assertThat(second.getId()).isEqualTo(2L);
-    }
+        Product created = productService.create(product("Star Milk", 1L));
 
-    @Test
-    void shouldKeepAllFieldsOnCreate() {
-        Product created = productService.create(buildProduct("Star Milk", 1L));
-
-        assertThat(created.getName()).isEqualTo("Star Milk");
-        assertThat(created.getDescription()).isEqualTo("Description of Star Milk");
-        assertThat(created.getPrice()).isEqualByComparingTo("12.50");
+        ArgumentCaptor<ProductEntity> saved = ArgumentCaptor.forClass(ProductEntity.class);
+        verify(productRepository).save(saved.capture());
+        assertThat(saved.getValue().getCategory()).isSameAs(dairy);
+        assertThat(saved.getValue().getPrice()).isEqualByComparingTo("12.50");
+        assertThat(created.getId()).isEqualTo(52L);
         assertThat(created.getCategoryId()).isEqualTo(1L);
     }
 
     @Test
-    void shouldThrowCategoryNotFoundWhenCreatingWithUnknownCategory() {
-        assertThatThrownBy(() -> productService.create(buildProduct("Ghost Milk", 999L)))
+    void shouldNotSaveProductInUnknownCategory() {
+        when(categoryRepository.findById(999L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> productService.create(product("Ghost Milk", 999L)))
                 .isInstanceOf(CategoryNotFoundException.class)
                 .hasMessage("Category with id 999 does not exist");
-        assertThat(productService.count()).isZero();
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    void shouldNotSaveDuplicateProductInSameCategory() {
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(dairy));
+        when(productRepository.existsByCategoryIdAndNameIgnoreCase(1L, "Star Milk")).thenReturn(true);
+
+        assertThatThrownBy(() -> productService.create(product("Star Milk", 1L)))
+                .isInstanceOf(ProductAlreadyExistsException.class)
+                .hasMessage("Product \"Star Milk\" already exists in category 1");
+        verify(productRepository, never()).save(any());
     }
 
     @Test
     void shouldReturnProductById() {
-        Product created = productService.create(buildProduct("Star Milk", 1L));
+        when(productRepository.findById(52L)).thenReturn(Optional.of(entity(52L, "Star Milk", dairy)));
 
-        assertThat(productService.getById(created.getId())).isEqualTo(created);
+        assertThat(productService.getById(52L).getName()).isEqualTo("Star Milk");
     }
 
     @Test
-    void shouldThrowProductNotFoundForUnknownId() {
+    void shouldThrowWhenProductIsMissing() {
+        when(productRepository.findById(42L)).thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> productService.getById(42L))
                 .isInstanceOf(ProductNotFoundException.class)
                 .hasMessage("Product with id 42 not found");
     }
 
     @Test
-    void shouldLoadSampleDataOnInit() {
-        productService.initSampleData();
+    void shouldRequestPageSortedById() {
+        Page<ProductEntity> page = new PageImpl<>(List.of(entity(52L, "Star Milk", dairy)), PageRequest.of(1, 1), 3);
+        when(productRepository.findAll(any(Pageable.class))).thenReturn(page);
 
-        assertThat(productService.count()).isEqualTo(2);
-        assertThat(productService.getById(1L).getName()).isEqualTo("Star Milk");
-        assertThat(productService.getById(2L).getName()).isEqualTo("Comet Yarn Ball");
+        Page<Product> result = productService.getPage(1, 1);
+
+        ArgumentCaptor<Pageable> pageable = ArgumentCaptor.forClass(Pageable.class);
+        verify(productRepository).findAll(pageable.capture());
+        assertThat(pageable.getValue()).isEqualTo(PageRequest.of(1, 1, Sort.by("id")));
+        assertThat(result.getTotalElements()).isEqualTo(3);
+        assertThat(result.getContent()).extracting(Product::getName).containsExactly("Star Milk");
     }
 
     @Test
-    void shouldReturnFirstPage() {
-        createProducts(5);
+    void shouldUpdateManagedEntityWithoutExplicitSave() {
+        ProductEntity existing = entity(52L, "Star Milk", dairy);
+        CategoryEntity toys = category(2L, "Anti-gravity toys");
+        when(productRepository.findById(52L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.findById(2L)).thenReturn(Optional.of(toys));
 
-        List<Product> page = productService.getPage(0, 2);
+        Product updated = productService.update(52L, product("Star Milk Deluxe", 2L));
 
-        assertThat(page).extracting(Product::getId).containsExactly(1L, 2L);
+        assertThat(existing.getName()).isEqualTo("Star Milk Deluxe");
+        assertThat(existing.getCategory()).isSameAs(toys);
+        assertThat(updated.getId()).isEqualTo(52L);
+        verify(productRepository, never()).save(any());
     }
 
     @Test
-    void shouldReturnLastIncompletePage() {
-        createProducts(5);
+    void shouldNotUpdateMissingProduct() {
+        when(productRepository.findById(42L)).thenReturn(Optional.empty());
 
-        List<Product> page = productService.getPage(2, 2);
-
-        assertThat(page).extracting(Product::getId).containsExactly(5L);
-    }
-
-    @Test
-    void shouldReturnEmptyPageWhenPageIsOutOfRange() {
-        createProducts(3);
-
-        assertThat(productService.getPage(10, 20)).isEmpty();
-    }
-
-    @Test
-    void shouldNotOverflowOnHugePageNumber() {
-        createProducts(3);
-
-        assertThat(productService.getPage(Integer.MAX_VALUE, 100)).isEmpty();
-    }
-
-    @Test
-    void shouldCountProducts() {
-        createProducts(3);
-
-        assertThat(productService.count()).isEqualTo(3);
-    }
-
-    @Test
-    void shouldUpdateExistingProduct() {
-        Product created = productService.create(buildProduct("Star Milk", 1L));
-
-        Product updated = productService.update(created.getId(), buildProduct("Star Milk Deluxe", 2L));
-
-        assertThat(updated.getId()).isEqualTo(created.getId());
-        assertThat(updated.getName()).isEqualTo("Star Milk Deluxe");
-        assertThat(productService.getById(created.getId())).isEqualTo(updated);
-    }
-
-    @Test
-    void shouldThrowProductNotFoundWhenUpdatingUnknownProduct() {
-        assertThatThrownBy(() -> productService.update(42L, buildProduct("Star Milk", 1L)))
+        assertThatThrownBy(() -> productService.update(42L, product("Star Milk", 1L)))
                 .isInstanceOf(ProductNotFoundException.class);
     }
 
     @Test
-    void shouldThrowCategoryNotFoundWhenUpdatingWithUnknownCategory() {
-        Product created = productService.create(buildProduct("Star Milk", 1L));
+    void shouldNotUpdateToNameTakenByAnotherProduct() {
+        ProductEntity existing = entity(52L, "Star Milk", dairy);
+        when(productRepository.findById(52L)).thenReturn(Optional.of(existing));
+        when(categoryRepository.findById(1L)).thenReturn(Optional.of(dairy));
+        when(productRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(1L, "Moon Milk", 52L)).thenReturn(true);
 
-        assertThatThrownBy(() -> productService.update(created.getId(), buildProduct("Star Milk", 999L)))
-                .isInstanceOf(CategoryNotFoundException.class);
-        assertThat(productService.getById(created.getId()).getCategoryId()).isEqualTo(1L);
+        assertThatThrownBy(() -> productService.update(52L, product("Moon Milk", 1L)))
+                .isInstanceOf(ProductAlreadyExistsException.class);
+        assertThat(existing.getName()).isEqualTo("Star Milk");
     }
 
     @Test
-    void shouldDeleteProduct() {
-        Product created = productService.create(buildProduct("Star Milk", 1L));
+    void shouldDeleteProductThatIsNotInOrders() {
+        when(orderRepository.existsByItems_Product_Id(52L)).thenReturn(false);
 
-        productService.delete(created.getId());
+        productService.delete(52L);
 
-        assertThat(productService.count()).isZero();
-        assertThatThrownBy(() -> productService.getById(created.getId()))
-                .isInstanceOf(ProductNotFoundException.class);
+        verify(productRepository).deleteById(52L);
     }
 
-    @ParameterizedTest
-    @ValueSource(longs = {1L, 42L})
-    void shouldNotFailWhenDeletingTwiceOrUnknownProduct(Long id) {
-        productService.create(buildProduct("Star Milk", 1L));
+    @Test
+    void shouldNotDeleteProductThatIsInOrders() {
+        when(orderRepository.existsByItems_Product_Id(52L)).thenReturn(true);
 
-        productService.delete(id);
-        productService.delete(id);
-
-        assertThat(productService.count()).isEqualTo(id == 1L ? 0 : 1);
+        assertThatThrownBy(() -> productService.delete(52L))
+                .isInstanceOf(ProductInUseException.class);
+        verify(productRepository, never()).deleteById(any());
     }
 
-    private void createProducts(int amount) {
-        for (int i = 1; i <= amount; i++) {
-            productService.create(buildProduct("Product " + i, 1L));
-        }
-    }
-
-    private static Product buildProduct(String name, Long categoryId) {
+    private static Product product(String name, Long categoryId) {
         return Product.builder()
                 .name(name)
                 .description("Description of " + name)
                 .price(new BigDecimal("12.50"))
                 .categoryId(categoryId)
                 .build();
+    }
+
+    private static CategoryEntity category(Long id, String name) {
+        CategoryEntity category = new CategoryEntity();
+        category.setId(id);
+        category.setName(name);
+        return category;
+    }
+
+    private static ProductEntity entity(Long id, String name, CategoryEntity category) {
+        ProductEntity entity = new ProductEntity();
+        entity.setId(id);
+        entity.setName(name);
+        entity.setPrice(new BigDecimal("12.50"));
+        entity.setCategory(category);
+        return entity;
+    }
+
+    private static ProductEntity withId(ProductEntity entity, Long id) {
+        entity.setId(id);
+        return entity;
     }
 }

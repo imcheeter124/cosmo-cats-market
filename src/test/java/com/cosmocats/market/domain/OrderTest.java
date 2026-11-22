@@ -31,6 +31,16 @@ class OrderTest {
     }
 
     @Test
+    void shouldCalculateTotalFromPurchasePrices() {
+        Order order = Order.builder()
+                .item(OrderItem.builder().productId(1L).quantity(2).price(new BigDecimal("12.50")).build())
+                .item(OrderItem.builder().productId(2L).quantity(3).price(new BigDecimal("7.00")).build())
+                .build();
+
+        assertThat(order.getTotal()).isEqualByComparingTo("46.00");
+    }
+
+    @Test
     void shouldNotAllowModifyingOrderItemsAfterBuild() {
         Order order = Order.builder()
                 .id(1L)

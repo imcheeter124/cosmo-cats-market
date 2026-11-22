@@ -1,5 +1,6 @@
 package com.cosmocats.market.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -11,45 +12,47 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.cosmocats.market.AbstractIT;
+import com.cosmocats.market.repository.entity.ProductEntity;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
-import org.springframework.test.annotation.DirtiesContext;
-import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@DirtiesContext(classMode = DirtiesContext.ClassMode.BEFORE_EACH_TEST_METHOD)
 @DisplayName("Product API")
-class ProductControllerIT {
+class ProductControllerIT extends AbstractIT {
 
     private static final String PRODUCTS_URL = "/api/v1/products";
     private static final String VALIDATION_TYPE = "https://cosmo-cats.market/errors/validation";
     private static final String NOT_FOUND_TYPE = "https://cosmo-cats.market/errors/not-found";
+    private static final String CONFLICT_TYPE = "https://cosmo-cats.market/errors/conflict";
 
     private static final String VALID_PRODUCT = """
             {
               "name": "Galaxy Catnip",
               "description": "Premium catnip from Andromeda",
               "price": 3.99,
-              "categoryId": 1
+              "categoryId": 3
             }
             """;
 
-    @Autowired
-    private MockMvc mockMvc;
+    private ProductEntity starMilk;
+    private ProductEntity cometYarn;
+
+    @BeforeEach
+    void setUpProducts() {
+        starMilk = saveProduct("Star Milk", "12.50", 1);
+        cometYarn = saveProduct("Comet Yarn Ball", "7.00", 2);
+    }
 
     @Test
     void shouldReturnProductById() throws Exception {
-        mockMvc.perform(get(PRODUCTS_URL + "/1"))
+        mockMvc.perform(get(PRODUCTS_URL + "/" + starMilk.getId()))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.id").value(starMilk.getId()))
                 .andExpect(jsonPath("$.name").value("Star Milk"))
                 .andExpect(jsonPath("$.price").value(12.50))
                 .andExpect(jsonPath("$.categoryId").value(1));
@@ -57,10 +60,10 @@ class ProductControllerIT {
 
     @Test
     void shouldReturnNotFoundProblemForUnknownProduct() throws Exception {
-        expectProblem(mockMvc.perform(get(PRODUCTS_URL + "/999")), 404, NOT_FOUND_TYPE)
-                .andExpect(jsonPath("$.title").value("Product not found"))
-                .andExpect(jsonPath("$.detail").value("Product with id 999 not found"))
-                .andExpect(jsonPath("$.instance").value(PRODUCTS_URL + "/999"));
+        expectProblem(mockMvc.perform(get(PRODUCTS_URL + "/999999")), 404, NOT_FOUND_TYPE)
+                .andExpect(jsonPath("$.title").value("Resource not found"))
+                .andExpect(jsonPath("$.detail").value("Product with id 999999 not found"))
+                .andExpect(jsonPath("$.instance").value(PRODUCTS_URL + "/999999"));
     }
 
     @Test
@@ -68,6 +71,7 @@ class ProductControllerIT {
         mockMvc.perform(get(PRODUCTS_URL))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content", hasSize(2)))
+                .andExpect(jsonPath("$.content[0].name").value("Star Milk"))
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(20))
                 .andExpect(jsonPath("$.totalElements").value(2));
@@ -97,27 +101,49 @@ class ProductControllerIT {
     }
 
     @Test
-    void shouldCreateProduct() throws Exception {
-        mockMvc.perform(post(PRODUCTS_URL).contentType(MediaType.APPLICATION_JSON).content(VALID_PRODUCT))
+    void shouldCreateProductAndStoreItInDatabase() throws Exception {
+        String location = mockMvc.perform(post(PRODUCTS_URL).contentType(MediaType.APPLICATION_JSON).content(VALID_PRODUCT))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", PRODUCTS_URL + "/3"))
-                .andExpect(jsonPath("$.id").value(3))
-                .andExpect(jsonPath("$.name").value("Galaxy Catnip"));
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.name").value("Galaxy Catnip"))
+                .andReturn().getResponse().getHeader("Location");
 
-        mockMvc.perform(get(PRODUCTS_URL + "/3"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Galaxy Catnip"));
+        Long id = Long.valueOf(location.substring(location.lastIndexOf('/') + 1));
+        ProductEntity stored = productRepository.findById(id).orElseThrow();
+        assertThat(stored.getName()).isEqualTo("Galaxy Catnip");
+        assertThat(stored.getPrice()).isEqualByComparingTo("3.99");
+        assertThat(stored.getCategory().getId()).isEqualTo(3L);
     }
 
     @Test
     void shouldCreateProductWithoutOptionalDescription() throws Exception {
         String body = """
-                {"name": "Galaxy Catnip", "price": 3.99, "categoryId": 1}
+                {"name": "Galaxy Catnip", "price": 3.99, "categoryId": 3}
                 """;
 
         mockMvc.perform(post(PRODUCTS_URL).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.description").doesNotExist());
+    }
+
+    @Test
+    void shouldAllowSameNameInAnotherCategory() throws Exception {
+        String body = """
+                {"name": "Star Milk", "price": 3.99, "categoryId": 3}
+                """;
+
+        mockMvc.perform(post(PRODUCTS_URL).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"Star Milk", "star milk"})
+    void shouldRejectDuplicateNameInSameCategory(String name) throws Exception {
+        String body = "{\"name\": \"" + name + "\", \"price\": 3.99, \"categoryId\": 1}";
+
+        expectProblem(mockMvc.perform(post(PRODUCTS_URL).contentType(MediaType.APPLICATION_JSON).content(body)),
+                409, CONFLICT_TYPE);
+        assertThat(productRepository.count()).isEqualTo(2);
     }
 
     @Test
@@ -133,7 +159,7 @@ class ProductControllerIT {
                 .andExpect(jsonPath("$.errors", hasItem("Field 'categoryId' must not be null")))
                 .andExpect(jsonPath("$.errors", hasItem("Field 'name' must not be blank")));
 
-        mockMvc.perform(get(PRODUCTS_URL)).andExpect(jsonPath("$.totalElements").value(2));
+        assertThat(productRepository.count()).isEqualTo(2);
     }
 
     @ParameterizedTest
@@ -160,21 +186,46 @@ class ProductControllerIT {
     }
 
     @Test
-    void shouldUpdateProduct() throws Exception {
+    void shouldUpdateProductInDatabase() throws Exception {
         String body = """
                 {"name": "Star Milk Deluxe", "description": "Even fresher", "price": 15.00, "categoryId": 2}
                 """;
 
-        mockMvc.perform(put(PRODUCTS_URL + "/1").contentType(MediaType.APPLICATION_JSON).content(body))
+        mockMvc.perform(put(PRODUCTS_URL + "/" + starMilk.getId()).contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1))
+                .andExpect(jsonPath("$.id").value(starMilk.getId()))
                 .andExpect(jsonPath("$.name").value("Star Milk Deluxe"))
                 .andExpect(jsonPath("$.categoryId").value(2));
+
+        ProductEntity stored = productRepository.findById(starMilk.getId()).orElseThrow();
+        assertThat(stored.getName()).isEqualTo("Star Milk Deluxe");
+        assertThat(stored.getPrice()).isEqualByComparingTo("15.00");
+    }
+
+    @Test
+    void shouldKeepOwnNameWhenUpdatingOtherFields() throws Exception {
+        String body = """
+                {"name": "Star Milk", "price": 13.00, "categoryId": 1}
+                """;
+
+        mockMvc.perform(put(PRODUCTS_URL + "/" + starMilk.getId()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.price").value(13.00));
+    }
+
+    @Test
+    void shouldRejectUpdateToNameTakenInCategory() throws Exception {
+        String body = """
+                {"name": "Comet Yarn Ball", "price": 13.00, "categoryId": 2}
+                """;
+
+        expectProblem(mockMvc.perform(put(PRODUCTS_URL + "/" + starMilk.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(body)), 409, CONFLICT_TYPE);
     }
 
     @Test
     void shouldReturnNotFoundWhenUpdatingUnknownProduct() throws Exception {
-        expectProblem(mockMvc.perform(put(PRODUCTS_URL + "/999").contentType(MediaType.APPLICATION_JSON)
+        expectProblem(mockMvc.perform(put(PRODUCTS_URL + "/999999").contentType(MediaType.APPLICATION_JSON)
                 .content(VALID_PRODUCT)), 404, NOT_FOUND_TYPE);
     }
 
@@ -184,18 +235,19 @@ class ProductControllerIT {
                 {"name": "", "price": 1.00, "categoryId": 1}
                 """;
 
-        expectProblem(mockMvc.perform(put(PRODUCTS_URL + "/1").contentType(MediaType.APPLICATION_JSON).content(body)),
-                400, VALIDATION_TYPE);
+        expectProblem(mockMvc.perform(put(PRODUCTS_URL + "/" + starMilk.getId())
+                .contentType(MediaType.APPLICATION_JSON).content(body)), 400, VALIDATION_TYPE);
 
-        mockMvc.perform(get(PRODUCTS_URL + "/1")).andExpect(jsonPath("$.name").value("Star Milk"));
+        assertThat(productRepository.findById(starMilk.getId()).orElseThrow().getName()).isEqualTo("Star Milk");
     }
 
     @Test
     void shouldDeleteProductIdempotently() throws Exception {
-        mockMvc.perform(delete(PRODUCTS_URL + "/1")).andExpect(status().isNoContent());
-        mockMvc.perform(delete(PRODUCTS_URL + "/1")).andExpect(status().isNoContent());
+        mockMvc.perform(delete(PRODUCTS_URL + "/" + cometYarn.getId())).andExpect(status().isNoContent());
+        mockMvc.perform(delete(PRODUCTS_URL + "/" + cometYarn.getId())).andExpect(status().isNoContent());
 
-        mockMvc.perform(get(PRODUCTS_URL + "/1")).andExpect(status().isNotFound());
+        assertThat(productRepository.existsById(cometYarn.getId())).isFalse();
+        mockMvc.perform(get(PRODUCTS_URL + "/" + cometYarn.getId())).andExpect(status().isNotFound());
     }
 
     private static ResultActions expectProblem(ResultActions result, int status, String type) throws Exception {
