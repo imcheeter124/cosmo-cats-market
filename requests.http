@@ -5,6 +5,7 @@ GET http://localhost:8080/api/v1/products
 GET http://localhost:8080/api/v1/products/1
 
 ### 3. Створити продукт
+# @name createProduct
 POST http://localhost:8080/api/v1/products
 Content-Type: application/json
 
@@ -16,7 +17,7 @@ Content-Type: application/json
 }
 
 ### 4. Оновити продукт
-PUT http://localhost:8080/api/v1/products/3
+PUT http://localhost:8080/api/v1/products/{{createProduct.response.body.id}}
 Content-Type: application/json
 
 {
@@ -27,7 +28,7 @@ Content-Type: application/json
 }
 
 ### 5. Видалити продукт
-DELETE http://localhost:8080/api/v1/products/3
+DELETE http://localhost:8080/api/v1/products/{{createProduct.response.body.id}}
 
 ### 6. Неіснуючий продукт (має бути 404)
 GET http://localhost:8080/api/v1/products/999
@@ -61,3 +62,62 @@ Content-Type: application/json
   "price": 1.00,
   "categoryId": 999
 }
+
+### 13. Категорії (довідник з Liquibase)
+GET http://localhost:8080/api/v1/categories
+
+### 14. Дублікат назви в тій самій категорії (має бути 409)
+POST http://localhost:8080/api/v1/products
+Content-Type: application/json
+
+{
+  "name": "Star Milk",
+  "price": 1.00,
+  "categoryId": 1
+}
+
+### 15. Оформити замовлення
+# @name placeOrder
+POST http://localhost:8080/api/v1/orders
+Content-Type: application/json
+
+{
+  "cartId": 7,
+  "items": [
+    { "productId": 1, "quantity": 2 },
+    { "productId": 2, "quantity": 1 }
+  ]
+}
+
+### 16. Замовлення за id
+GET http://localhost:8080/api/v1/orders/{{placeOrder.response.body.id}}
+
+### 17. Замовлення за cartId (Natural ID)
+GET http://localhost:8080/api/v1/orders/by-cart/7
+
+### 18. Друге замовлення для того самого кошика (має бути 409)
+POST http://localhost:8080/api/v1/orders
+Content-Type: application/json
+
+{
+  "cartId": 7,
+  "items": [{ "productId": 1, "quantity": 1 }]
+}
+
+### 19. Замовлення з неіснуючим продуктом (має бути 400, нічого не збережено)
+POST http://localhost:8080/api/v1/orders
+Content-Type: application/json
+
+{
+  "cartId": 8,
+  "items": [
+    { "productId": 1, "quantity": 1 },
+    { "productId": 999, "quantity": 1 }
+  ]
+}
+
+### 20. Видалити продукт, який є в замовленні (має бути 409)
+DELETE http://localhost:8080/api/v1/products/1
+
+### 21. Звіт: найпопулярніші продукти (проєкція + JPQL)
+GET http://localhost:8080/api/v1/reports/best-selling-products?limit=5
