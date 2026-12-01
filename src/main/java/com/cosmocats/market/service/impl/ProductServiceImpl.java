@@ -1,101 +1,90 @@
 package com.cosmocats.market.service.impl;
 
 import com.cosmocats.market.domain.Product;
+import com.cosmocats.market.repository.CategoryRepository;
+import com.cosmocats.market.repository.OrderRepository;
+import com.cosmocats.market.repository.ProductRepository;
+import com.cosmocats.market.repository.entity.CategoryEntity;
+import com.cosmocats.market.repository.entity.ProductEntity;
 import com.cosmocats.market.service.ProductService;
 import com.cosmocats.market.service.exception.CategoryNotFoundException;
+import com.cosmocats.market.service.exception.ProductAlreadyExistsException;
+import com.cosmocats.market.service.exception.ProductInUseException;
 import com.cosmocats.market.service.exception.ProductNotFoundException;
-import jakarta.annotation.PostConstruct;
-import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.concurrent.ConcurrentSkipListMap;
-import java.util.concurrent.atomic.AtomicLong;
+import com.cosmocats.market.service.mapper.EntityMapper;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class ProductServiceImpl implements ProductService {
 
-    private static final Set<Long> CATEGORY_IDS = Set.of(1L, 2L, 3L);
-
-    private final Map<Long, Product> products = new ConcurrentSkipListMap<>();
-    private final AtomicLong idGenerator = new AtomicLong();
-
-    @PostConstruct
-    void initSampleData() {
-        create(Product.builder()
-                .name("Star Milk")
-                .description("Fresh milk from the Milky Way")
-                .price(new BigDecimal("12.50"))
-                .categoryId(1L)
-                .build());
-        create(Product.builder()
-                .name("Comet Yarn Ball")
-                .description("Anti-gravity yarn for space cats")
-                .price(new BigDecimal("7.00"))
-                .categoryId(2L)
-                .build());
-    }
+    private final ProductRepository productRepository;
+    private final CategoryRepository categoryRepository;
+    private final OrderRepository orderRepository;
+    private final EntityMapper entityMapper;
 
     @Override
+    @Transactional
     public Product create(Product product) {
-        checkCategoryExists(product.getCategoryId());
-        Long id = idGenerator.incrementAndGet();
-        Product saved = product.toBuilder().id(id).build();
-        products.put(id, saved);
-        log.info("Created product id={} name={}", id, saved.getName());
-        return saved;
+        CategoryEntity category = findCategory(product.getCategoryId());
+        if (productRepository.existsByCategoryIdAndNameIgnoreCase(category.getId(), product.getName())) {
+            throw new ProductAlreadyExistsException(product.getName(), category.getId());
+        }
+
+        ProductEntity saved = productRepository.save(entityMapper.toEntity(product, category));
+        log.info("Created product id={} name={}", saved.getId(), saved.getName());
+        return entityMapper.toDomain(saved);
     }
 
     @Override
     public Product getById(Long id) {
-        Product product = products.get(id);
-        if (product == null) {
-            throw new ProductNotFoundException(id);
-        }
-        return product;
+        return productRepository.findById(id)
+                .map(entityMapper::toDomain)
+                .orElseThrow(() -> new ProductNotFoundException(id));
     }
 
     @Override
-    public List<Product> getPage(int page, int size) {
-        List<Product> all = new ArrayList<>(products.values());
-        long from = (long) page * size;
-        if (from >= all.size()) {
-            return List.of();
-        }
-        int to = (int) Math.min(from + size, all.size());
-        return all.subList((int) from, to);
+    public Page<Product> getPage(int page, int size) {
+        return productRepository.findAll(PageRequest.of(page, size, Sort.by("id")))
+                .map(entityMapper::toDomain);
     }
 
     @Override
-    public long count() {
-        return products.size();
-    }
-
-    @Override
+    @Transactional
     public Product update(Long id, Product product) {
-        if (!products.containsKey(id)) {
-            throw new ProductNotFoundException(id);
+        ProductEntity entity = productRepository.findById(id)
+                .orElseThrow(() -> new ProductNotFoundException(id));
+        CategoryEntity category = findCategory(product.getCategoryId());
+        if (productRepository.existsByCategoryIdAndNameIgnoreCaseAndIdNot(category.getId(), product.getName(), id)) {
+            throw new ProductAlreadyExistsException(product.getName(), category.getId());
         }
-        checkCategoryExists(product.getCategoryId());
-        Product updated = product.toBuilder().id(id).build();
-        products.put(id, updated);
+
+        // The entity is managed inside the transaction, changes are flushed on commit without save()
+        entityMapper.copyToEntity(product, category, entity);
         log.info("Updated product id={}", id);
-        return updated;
+        return entityMapper.toDomain(entity);
     }
 
     @Override
+    @Transactional
     public void delete(Long id) {
-        products.remove(id);
+        if (orderRepository.existsByItems_Product_Id(id)) {
+            throw new ProductInUseException(id);
+        }
+        productRepository.deleteById(id);
         log.info("Deleted product id={}", id);
     }
 
-    private void checkCategoryExists(Long categoryId) {
-        if (!CATEGORY_IDS.contains(categoryId)) {
-            throw new CategoryNotFoundException(categoryId);
-        }
+    private CategoryEntity findCategory(Long categoryId) {
+        return categoryRepository.findById(categoryId)
+                .orElseThrow(() -> new CategoryNotFoundException(categoryId));
     }
 }

@@ -1,0 +1,160 @@
+databaseChangeLog:
+  - changeSet:
+      id: 001-create-category
+      author: cosmocats
+      changes:
+        - createSequence:
+            sequenceName: category_seq
+            startValue: 101
+            incrementBy: 50
+        - createTable:
+            tableName: category
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_category
+              - column:
+                  name: name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_category_name
+
+  - changeSet:
+      id: 001-create-product
+      author: cosmocats
+      changes:
+        - createSequence:
+            sequenceName: product_seq
+            startValue: 101
+            incrementBy: 50
+        - createTable:
+            tableName: product
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_product
+              - column:
+                  name: name
+                  type: varchar(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: description
+                  type: varchar(1000)
+              - column:
+                  name: price
+                  type: numeric(12, 2)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: category_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_product_category
+                    referencedTableName: category
+                    referencedColumnNames: id
+        - sql:
+            sql: ALTER TABLE product ADD CONSTRAINT ck_product_price_positive CHECK (price > 0)
+
+  - changeSet:
+      id: 001-create-orders
+      author: cosmocats
+      changes:
+        - createSequence:
+            sequenceName: orders_seq
+            startValue: 1
+            incrementBy: 50
+        - createTable:
+            tableName: orders
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_orders
+              - column:
+                  name: cart_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    unique: true
+                    uniqueConstraintName: uq_orders_cart_id
+              - column:
+                  name: status
+                  type: varchar(20)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: created_at
+                  type: timestamp with time zone
+                  constraints:
+                    nullable: false
+
+  - changeSet:
+      id: 001-create-order-item
+      author: cosmocats
+      changes:
+        - createSequence:
+            sequenceName: order_item_seq
+            startValue: 1
+            incrementBy: 50
+        - createTable:
+            tableName: order_item
+            columns:
+              - column:
+                  name: id
+                  type: bigint
+                  constraints:
+                    primaryKey: true
+                    primaryKeyName: pk_order_item
+              - column:
+                  name: order_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_order_item_order
+                    referencedTableName: orders
+                    referencedColumnNames: id
+                    deleteCascade: true
+              - column:
+                  name: product_id
+                  type: bigint
+                  constraints:
+                    nullable: false
+                    foreignKeyName: fk_order_item_product
+                    referencedTableName: product
+                    referencedColumnNames: id
+              - column:
+                  name: quantity
+                  type: int
+                  constraints:
+                    nullable: false
+              - column:
+                  name: price
+                  type: numeric(12, 2)
+                  constraints:
+                    nullable: false
+        - sql:
+            sql: ALTER TABLE order_item ADD CONSTRAINT ck_order_item_quantity_positive CHECK (quantity > 0)
+        - createIndex:
+            indexName: idx_order_item_order_id
+            tableName: order_item
+            columns:
+              - column:
+                  name: order_id
+        - createIndex:
+            indexName: idx_order_item_product_id
+            tableName: order_item
+            columns:
+              - column:
+                  name: product_id
