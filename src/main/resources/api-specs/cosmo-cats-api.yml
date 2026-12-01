@@ -7,6 +7,11 @@ info:
 servers:
   - url: http://localhost:8080
 
+
+# Every endpoint needs a JWT unless it says otherwise
+security:
+  - bearerAuth: []
+
 paths:
   /api/v1/products:
     get:
@@ -29,6 +34,10 @@ paths:
             maximum: 100
             default: 20
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Page of products
           content:
@@ -51,6 +60,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ProductRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Product created
           headers:
@@ -87,6 +100,10 @@ paths:
       summary: Get product by id
       operationId: getProductById
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Product found
           content:
@@ -109,6 +126,10 @@ paths:
             schema:
               $ref: '#/components/schemas/ProductRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Product updated
           content:
@@ -138,6 +159,10 @@ paths:
       summary: Delete product
       operationId: deleteProduct
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '204':
           description: Product deleted (also returned if it did not exist)
         '409':
@@ -152,6 +177,10 @@ paths:
       summary: Get all categories
       operationId: getCategories
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Categories sorted by id
           content:
@@ -173,6 +202,10 @@ paths:
             schema:
               $ref: '#/components/schemas/OrderRequest'
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '201':
           description: Order placed
           headers:
@@ -210,6 +243,10 @@ paths:
             type: integer
             format: int64
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Order found
           content:
@@ -235,6 +272,10 @@ paths:
             type: integer
             format: int64
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Order found
           content:
@@ -253,6 +294,8 @@ paths:
       summary: Products sold the most
       description: Total quantity per product over all orders except cancelled ones, sorted by quantity and then by name.
       operationId: getBestSellingProducts
+      security:
+        - apiKey: []
       parameters:
         - name: limit
           in: query
@@ -263,6 +306,10 @@ paths:
             maximum: 100
             default: 10
       responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
         '200':
           description: Report rows
           content:
@@ -279,6 +326,39 @@ paths:
                 $ref: '#/components/schemas/ProblemDetail'
 
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: >
+        JWT signed by the issuer (RS256), validated against its JWKS. The "roles" claim holds
+        CUSTOMER and/or ADMIN. Catalog changes need ADMIN; a customer can only see own orders.
+    apiKey:
+      type: apiKey
+      in: header
+      name: X-API-KEY
+      description: Key for service-to-service calls to the reports.
+
+  responses:
+    Unauthorized:
+      description: Missing, expired or invalid credentials
+      headers:
+        WWW-Authenticate:
+          description: Expected authentication scheme (Bearer or ApiKey)
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+    Forbidden:
+      description: Authenticated, but not allowed to perform this action
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+
   schemas:
     ProductRequest:
       type: object

@@ -13,8 +13,10 @@ import org.springframework.stereotype.Component;
 @Component
 public class OrderMapper {
 
-    public Order toDomain(OrderRequest request) {
-        Order.OrderBuilder order = Order.builder().cartId(request.cartId());
+    public Order toDomain(OrderRequest request, String customerId) {
+        Order.OrderBuilder order = Order.builder()
+                .cartId(request.cartId())
+                .customerId(customerId);
         for (OrderItemRequest item : request.items()) {
             order.item(OrderItem.builder()
                     .productId(item.productId())
@@ -32,6 +34,7 @@ public class OrderMapper {
         return new OrderResponse(
                 order.getId(),
                 order.getCartId(),
+                order.getCustomerId(),
                 order.getStatus().name(),
                 order.getCreatedAt(),
                 items,

@@ -14,6 +14,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterValidationResult;
 import org.springframework.web.ErrorResponse;
@@ -31,6 +33,8 @@ public class GlobalExceptionHandler {
     private static final String CONFLICT_TYPE = "https://cosmo-cats.market/errors/conflict";
     private static final String VALIDATION_TYPE = "https://cosmo-cats.market/errors/validation";
     private static final String MALFORMED_REQUEST_TYPE = "https://cosmo-cats.market/errors/malformed-request";
+    private static final String UNAUTHORIZED_TYPE = "https://cosmo-cats.market/errors/unauthorized";
+    private static final String FORBIDDEN_TYPE = "https://cosmo-cats.market/errors/forbidden";
     private static final String INTERNAL_ERROR_TYPE = "https://cosmo-cats.market/errors/internal";
 
     @ExceptionHandler(ResourceNotFoundException.class)
@@ -55,6 +59,20 @@ public class GlobalExceptionHandler {
         log.warn("Constraint violation on {}: {}", request.getRequestURI(), ex.getMostSpecificCause().getMessage());
         return buildProblem(HttpStatus.CONFLICT, CONFLICT_TYPE, "Conflict",
                 "The request conflicts with existing data", request);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ProblemDetail handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        // The reason (expired, bad signature, unknown key) goes to the log only, the client just has to re-authenticate
+        log.debug("Authentication failed on {}: {}", request.getRequestURI(), ex.getMessage());
+        return buildProblem(HttpStatus.UNAUTHORIZED, UNAUTHORIZED_TYPE, "Unauthorized",
+                "Missing or invalid credentials", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return buildProblem(HttpStatus.FORBIDDEN, FORBIDDEN_TYPE, "Forbidden",
+                "You don't have permission to perform this action", request);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)

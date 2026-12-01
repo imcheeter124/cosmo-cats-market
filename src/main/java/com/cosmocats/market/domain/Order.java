@@ -13,6 +13,7 @@ import lombok.Value;
 public class Order {
     Long id;
     Long cartId;
+    String customerId;
     @Singular
     List<OrderItem> items;
     OrderStatus status;

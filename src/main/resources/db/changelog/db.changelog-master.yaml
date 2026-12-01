@@ -7,3 +7,5 @@ databaseChangeLog:
       file: db/changelog/changes/003-reference-data.yaml
   - include:
       file: db/changelog/changes/004-sample-products.yaml
+  - include:
+      file: db/changelog/changes/005-order-customer.yaml

@@ -37,6 +37,10 @@ public class OrderEntity {
     @Column(name = "cart_id", nullable = false, unique = true, updatable = false)
     private Long cartId;
 
+    // Subject (sub claim) of the token that placed the order
+    @Column(name = "customer_id", length = 100, updatable = false)
+    private String customerId;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private OrderStatus status;

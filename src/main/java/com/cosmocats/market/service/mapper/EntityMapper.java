@@ -52,6 +52,7 @@ public class EntityMapper {
         Order.OrderBuilder order = Order.builder()
                 .id(entity.getId())
                 .cartId(entity.getCartId())
+                .customerId(entity.getCustomerId())
                 .status(entity.getStatus())
                 .createdAt(entity.getCreatedAt());
         for (OrderItemEntity item : entity.getItems()) {

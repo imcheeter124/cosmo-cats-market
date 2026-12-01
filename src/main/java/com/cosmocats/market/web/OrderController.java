@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -25,8 +26,10 @@ public class OrderController {
     private final OrderMapper orderMapper;
 
     @PostMapping
-    public ResponseEntity<OrderResponse> placeOrder(@Valid @RequestBody OrderRequest request) {
-        Order placed = orderService.placeOrder(orderMapper.toDomain(request));
+    public ResponseEntity<OrderResponse> placeOrder(@Valid @RequestBody OrderRequest request,
+                                                    Authentication authentication) {
+        // The owner always comes from the token, never from the request body
+        Order placed = orderService.placeOrder(orderMapper.toDomain(request, authentication.getName()));
         URI location = URI.create("/api/v1/orders/" + placed.getId());
         return ResponseEntity.created(location).body(orderMapper.toResponse(placed));
     }
