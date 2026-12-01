@@ -36,7 +36,7 @@ class RepositoryIT extends AbstractIT {
         Integer sampleData = jdbcTemplate.queryForObject(
                 "select count(*) from databasechangelog where id = '004-insert-sample-products'", Integer.class);
 
-        assertThat(applied).isEqualTo(7);
+        assertThat(applied).isEqualTo(8);
         assertThat(sampleData).isZero();
         assertThat(categoryRepository.count()).isEqualTo(3);
     }
