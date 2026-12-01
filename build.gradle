@@ -31,6 +31,8 @@ apply from: "${rootProject.projectDir}/gradle/jacoco.gradle"
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-liquibase'
+	implementation 'org.springframework.boot:spring-boot-starter-security'
+	implementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
 	implementation 'org.springframework.boot:spring-boot-starter-webmvc'
 	compileOnly 'org.projectlombok:lombok'
@@ -38,12 +40,29 @@ dependencies {
 	annotationProcessor 'org.projectlombok:lombok'
 	testImplementation 'org.springframework.boot:spring-boot-starter-data-jpa-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-liquibase-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-test'
+	testImplementation 'org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-validation-test'
 	testImplementation 'org.springframework.boot:spring-boot-starter-webmvc-test'
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
 	testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
 	testImplementation 'org.testcontainers:testcontainers-postgresql'
+	testImplementation 'org.wiremock:wiremock-standalone:3.13.2'
 	testCompileOnly 'org.projectlombok:lombok'
 	testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 	testAnnotationProcessor 'org.projectlombok:lombok'
+}
+
+// Local helper: creates a signing key (kept out of git), a JWKS file for the WireMock issuer and prints a token.
+// Usage: ./gradlew devToken -Proles=ADMIN -Psubject=boss-cat
+tasks.register('devToken', JavaExec) {
+	group = 'application'
+	description = 'Prints a JWT signed with the local development key'
+	classpath = sourceSets.test.runtimeClasspath
+	mainClass = 'com.cosmocats.market.support.DevTokenTool'
+	workingDir = rootDir
+	args = [
+			project.findProperty('subject') ?: 'local-cat',
+			project.findProperty('roles') ?: 'CUSTOMER'
+	]
 }
