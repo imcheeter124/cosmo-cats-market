@@ -44,6 +44,7 @@ public class OrderServiceImpl implements OrderService {
 
         OrderEntity entity = new OrderEntity();
         entity.setCartId(order.getCartId());
+        entity.setCustomerId(order.getCustomerId());
         entity.setStatus(OrderStatus.CREATED);
         // PostgreSQL keeps microseconds; truncating here makes the response equal to what is stored
         entity.setCreatedAt(Instant.now(clock).truncatedTo(ChronoUnit.MICROS));

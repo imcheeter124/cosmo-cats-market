@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.cosmocats.market.AbstractIT;
 import com.cosmocats.market.repository.entity.ProductEntity;
+import com.cosmocats.market.support.TestTokens;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -20,9 +21,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.ResultActions;
 
+// Security itself is tested in SecurityIT; here every request comes from an authenticated admin
+@WithMockUser(username = "admin-cat", roles = "ADMIN")
 @DisplayName("Order API")
 class OrderControllerIT extends AbstractIT {
 
@@ -46,6 +50,7 @@ class OrderControllerIT extends AbstractIT {
                 .andExpect(status().isCreated())
                 .andExpect(header().exists("Location"))
                 .andExpect(jsonPath("$.cartId").value(7))
+                .andExpect(jsonPath("$.customerId").value("admin-cat"))
                 .andExpect(jsonPath("$.status").value("CREATED"))
                 .andExpect(jsonPath("$.createdAt").exists())
                 .andExpect(jsonPath("$.items", hasSize(2)))
@@ -145,7 +150,7 @@ class OrderControllerIT extends AbstractIT {
         placeOrder(8, starMilk, 3, cometYarn, 10).andExpect(status().isCreated());
         cancelOrder(8L);
 
-        mockMvc.perform(get("/api/v1/reports/best-selling-products"))
+        mockMvc.perform(get("/api/v1/reports/best-selling-products").header("X-API-KEY", TestTokens.REPORTING_API_KEY))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(2)))
                 .andExpect(jsonPath("$[0].productName").value("Star Milk"))
@@ -158,10 +163,12 @@ class OrderControllerIT extends AbstractIT {
     void shouldLimitReportSize() throws Exception {
         placeOrder(7, starMilk, 2, cometYarn, 1).andExpect(status().isCreated());
 
-        mockMvc.perform(get("/api/v1/reports/best-selling-products").param("limit", "1"))
+        mockMvc.perform(get("/api/v1/reports/best-selling-products").param("limit", "1")
+                        .header("X-API-KEY", TestTokens.REPORTING_API_KEY))
                 .andExpect(jsonPath("$", hasSize(1)))
                 .andExpect(jsonPath("$[0].productName").value("Star Milk"));
-        expectProblem(mockMvc.perform(get("/api/v1/reports/best-selling-products").param("limit", "0")), 400);
+        expectProblem(mockMvc.perform(get("/api/v1/reports/best-selling-products").param("limit", "0")
+                .header("X-API-KEY", TestTokens.REPORTING_API_KEY)), 400);
     }
 
     @Test

@@ -1,12 +1,25 @@
+# Токени для запитів (діють 1 годину):
+#   docker compose up -d
+#   ./gradlew devToken -Psubject=boss-cat -Proles=ADMIN
+#   ./gradlew devToken -Psubject=space-cat -Proles=CUSTOMER
+# Застосунок з ключем для звітів: REPORTING_API_KEY_HASHES=<sha256 від dev-report-key> ./gradlew bootRun
+# Або без токенів взагалі: ./gradlew bootRun --args="--spring.profiles.active=no-auth"
+@adminToken = встав-токен-ADMIN
+@customerToken = встав-токен-CUSTOMER
+@reportKey = dev-report-key
+
 ### 1. Список усіх продуктів
 GET http://localhost:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 
 ### 2. Один продукт
 GET http://localhost:8080/api/v1/products/1
+Authorization: Bearer {{adminToken}}
 
 ### 3. Створити продукт
 # @name createProduct
 POST http://localhost:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -18,6 +31,7 @@ Content-Type: application/json
 
 ### 4. Оновити продукт
 PUT http://localhost:8080/api/v1/products/{{createProduct.response.body.id}}
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -29,12 +43,15 @@ Content-Type: application/json
 
 ### 5. Видалити продукт
 DELETE http://localhost:8080/api/v1/products/{{createProduct.response.body.id}}
+Authorization: Bearer {{adminToken}}
 
 ### 6. Неіснуючий продукт (має бути 404)
 GET http://localhost:8080/api/v1/products/999
+Authorization: Bearer {{adminToken}}
 
 ### 7. Невалідні дані (має бути 400)
 POST http://localhost:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -43,18 +60,23 @@ Content-Type: application/json
 }
 ### 8. Пагінація: перша сторінка по 1
 GET http://localhost:8080/api/v1/products?page=0&size=1
+Authorization: Bearer {{adminToken}}
 
 ### 9. Пагінація: друга сторінка по 1
 GET http://localhost:8080/api/v1/products?page=1&size=1
+Authorization: Bearer {{adminToken}}
 
 ### 10. Неіснуюча сторінка (має бути 200 і порожній content)
 GET http://localhost:8080/api/v1/products?page=100&size=20
+Authorization: Bearer {{adminToken}}
 
 ### 11. Невалідний size (має бути 400)
 GET http://localhost:8080/api/v1/products?size=1000
+Authorization: Bearer {{adminToken}}
 
 ### 12. Неіснуюча категорія (має бути 400)
 POST http://localhost:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -65,9 +87,11 @@ Content-Type: application/json
 
 ### 13. Категорії (довідник з Liquibase)
 GET http://localhost:8080/api/v1/categories
+Authorization: Bearer {{adminToken}}
 
 ### 14. Дублікат назви в тій самій категорії (має бути 409)
 POST http://localhost:8080/api/v1/products
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -79,6 +103,7 @@ Content-Type: application/json
 ### 15. Оформити замовлення
 # @name placeOrder
 POST http://localhost:8080/api/v1/orders
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -91,12 +116,15 @@ Content-Type: application/json
 
 ### 16. Замовлення за id
 GET http://localhost:8080/api/v1/orders/{{placeOrder.response.body.id}}
+Authorization: Bearer {{adminToken}}
 
 ### 17. Замовлення за cartId (Natural ID)
 GET http://localhost:8080/api/v1/orders/by-cart/7
+Authorization: Bearer {{adminToken}}
 
 ### 18. Друге замовлення для того самого кошика (має бути 409)
 POST http://localhost:8080/api/v1/orders
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -106,6 +134,7 @@ Content-Type: application/json
 
 ### 19. Замовлення з неіснуючим продуктом (має бути 400, нічого не збережено)
 POST http://localhost:8080/api/v1/orders
+Authorization: Bearer {{adminToken}}
 Content-Type: application/json
 
 {
@@ -118,6 +147,40 @@ Content-Type: application/json
 
 ### 20. Видалити продукт, який є в замовленні (має бути 409)
 DELETE http://localhost:8080/api/v1/products/1
+Authorization: Bearer {{adminToken}}
 
 ### 21. Звіт: найпопулярніші продукти (проєкція + JPQL)
 GET http://localhost:8080/api/v1/reports/best-selling-products?limit=5
+X-API-KEY: {{reportKey}}
+
+### 22. Без токена (має бути 401 + WWW-Authenticate: Bearer)
+GET http://localhost:8080/api/v1/products
+
+### 23. Покупець не може змінювати каталог (має бути 403)
+POST http://localhost:8080/api/v1/products
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "name": "Customer Catnip",
+  "price": 1.00,
+  "categoryId": 3
+}
+
+### 24. Покупець оформлює замовлення: власник береться з токена, а не з тіла
+POST http://localhost:8080/api/v1/orders
+Authorization: Bearer {{customerToken}}
+Content-Type: application/json
+
+{
+  "cartId": 21,
+  "items": [{ "productId": 2, "quantity": 1 }]
+}
+
+### 25. Покупець не бачить чуже замовлення (cartId 7 оформив адмін, має бути 403)
+GET http://localhost:8080/api/v1/orders/by-cart/7
+Authorization: Bearer {{customerToken}}
+
+### 26. Звіт без ключа (має бути 401 + WWW-Authenticate: ApiKey)
+GET http://localhost:8080/api/v1/reports/best-selling-products
+

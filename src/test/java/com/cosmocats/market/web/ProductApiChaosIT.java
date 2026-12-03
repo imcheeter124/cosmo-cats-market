@@ -17,12 +17,15 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
  * Requests a careless or malicious client could send. Every error must still be
  * answered in RFC 9457 format and must never leave broken data behind.
  */
+// Security itself is tested in SecurityIT; here every request comes from an authenticated admin
+@WithMockUser(username = "admin-cat", roles = "ADMIN")
 @DisplayName("Product API chaos scenarios")
 class ProductApiChaosIT extends AbstractIT {
 
@@ -78,7 +81,8 @@ class ProductApiChaosIT extends AbstractIT {
 
     @Test
     void shouldAnswerUnknownEndpointWithProblemDetail() throws Exception {
-        expectProblem(mockMvc.perform(get("/api/v1/unicorns")), 404);
+        // Every path without an explicit security rule is denied, even for an admin
+        expectProblem(mockMvc.perform(get("/api/v1/unicorns")), 403);
     }
 
     @ParameterizedTest

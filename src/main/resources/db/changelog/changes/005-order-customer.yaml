@@ -1,0 +1,25 @@
+databaseChangeLog:
+  - changeSet:
+      id: 005-add-order-customer
+      author: cosmocats
+      comment: The order owner is the subject of the token that placed it; orders placed before Lab 4 have no owner
+      changes:
+        - addColumn:
+            tableName: orders
+            columns:
+              - column:
+                  name: customer_id
+                  type: varchar(100)
+        - createIndex:
+            indexName: idx_orders_customer_id
+            tableName: orders
+            columns:
+              - column:
+                  name: customer_id
+      rollback:
+        - dropIndex:
+            indexName: idx_orders_customer_id
+            tableName: orders
+        - dropColumn:
+            tableName: orders
+            columnName: customer_id

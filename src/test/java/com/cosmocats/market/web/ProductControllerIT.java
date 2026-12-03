@@ -20,8 +20,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
+import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.ResultActions;
 
+// Security itself is tested in SecurityIT; here every request comes from an authenticated admin
+@WithMockUser(username = "admin-cat", roles = "ADMIN")
 @DisplayName("Product API")
 class ProductControllerIT extends AbstractIT {
 

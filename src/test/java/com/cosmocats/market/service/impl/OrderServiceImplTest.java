@@ -69,6 +69,7 @@ class OrderServiceImplTest {
         Order placed = orderService.placeOrder(order(7L, 52L, 3));
 
         assertThat(placed.getId()).isEqualTo(1L);
+        assertThat(placed.getCustomerId()).isEqualTo("space-cat");
         assertThat(placed.getStatus()).isEqualTo(OrderStatus.CREATED);
         assertThat(placed.getItems()).singleElement()
                 .satisfies(item -> assertThat(item.getPrice()).isEqualByComparingTo("12.50"));
@@ -153,6 +154,7 @@ class OrderServiceImplTest {
     private static Order order(Long cartId, Long productId, int quantity) {
         return Order.builder()
                 .cartId(cartId)
+                .customerId("space-cat")
                 .item(OrderItem.builder().productId(productId).quantity(quantity).build())
                 .build();
     }

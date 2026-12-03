@@ -35,3 +35,7 @@ out/
 
 ### VS Code ###
 .vscode/
+
+### Local JWT signing key and the JWKS generated from it (./gradlew devToken) ###
+.dev-keys/
+scripts/docker/jwt-issuer-mock/__files/
