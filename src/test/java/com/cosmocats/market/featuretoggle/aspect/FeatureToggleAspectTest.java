@@ -14,7 +14,11 @@ import com.cosmocats.market.service.KittyProductService;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
+@ExtendWith(OutputCaptureExtension.class)
 @DisplayName("Feature toggle aspect")
 class FeatureToggleAspectTest {
 
@@ -46,12 +50,14 @@ class FeatureToggleAspectTest {
     }
 
     @Test
-    void shouldNotRunMethodWhileFeatureIsOff() {
+    void shouldNotRunMethodWhileFeatureIsOff(CapturedOutput output) {
         MixedFeatureService target = new MixedFeatureService();
         MixedFeatureService service = FeatureToggleProxy.wrap(target, featureToggleService);
 
         assertThatThrownBy(service::cosmoCatsFeature).isInstanceOf(FeatureNotAvailableException.class);
         assertThat(target.calls).isZero();
+        assertThat(output).contains("Call to MixedFeatureService.cosmoCatsFeature() blocked: "
+                + "feature 'cosmoCats' is off");
     }
 
     @FeatureToggle(KITTY_PRODUCTS)

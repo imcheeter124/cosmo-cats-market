@@ -1,9 +1,12 @@
 package com.cosmocats.market.featuretoggle;
 
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 
 /**
@@ -18,6 +21,7 @@ public class FeatureToggleService {
     public FeatureToggleService(Map<String, Boolean> configuredToggles) {
         configuredToggles.forEach((featureName, enabled) -> toggles.put(key(featureName), enabled));
         log.info("Feature toggles: {}", new TreeMap<>(toggles));
+        warnAboutUnknownFlags();
     }
 
     public boolean isEnabled(FeatureToggles feature) {
@@ -32,9 +36,20 @@ public class FeatureToggleService {
         toggles.put(key(feature.getFeatureName()), enabled);
     }
 
-    // Property names are case-insensitive in Spring: an environment variable FEATURE_KITTYPRODUCTS_ENABLED
-    // arrives as "kittyproducts", while application.properties says "kittyProducts"
+    // A misspelled flag (feature.cosmoCat.enabled) would leave the feature off without any hint, so say it once
+    private void warnAboutUnknownFlags() {
+        Set<String> knownKeys = Arrays.stream(FeatureToggles.values())
+                .map(feature -> key(feature.getFeatureName()))
+                .collect(Collectors.toSet());
+        toggles.keySet().stream()
+                .filter(key -> !knownKeys.contains(key))
+                .sorted()
+                .forEach(key -> log.warn("Unknown feature flag '{}' in configuration, no feature uses it", key));
+    }
+
+    // Spring accepts several spellings of one property: cosmoCats, cosmo-cats, cosmo_cats in a file
+    // and FEATURE_COSMOCATS_ENABLED (arrives as "cosmocats") in the environment. All of them are the same flag.
     private static String key(String featureName) {
-        return featureName.toLowerCase(Locale.ROOT);
+        return featureName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 }

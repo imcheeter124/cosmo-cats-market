@@ -37,7 +37,8 @@ public class FeatureToggleAspect {
 
     private Object proceedIfEnabled(ProceedingJoinPoint joinPoint, FeatureToggles feature) throws Throwable {
         if (!featureToggleService.isEnabled(feature)) {
-            log.debug("Call to {} blocked: feature '{}' is off",
+            // info, not debug: in production this line tells a "feature is off" 404 apart from a wrong URL
+            log.info("Call to {} blocked: feature '{}' is off",
                     joinPoint.getSignature().toShortString(), feature.getFeatureName());
             throw new FeatureNotAvailableException(feature);
         }
