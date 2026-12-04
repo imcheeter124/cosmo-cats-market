@@ -10,6 +10,7 @@ import java.lang.annotation.Target;
 /**
  * The method (or every method of the class) runs only while the feature is on.
  * When it is off, {@code FeatureNotAvailableException} is thrown instead.
+ * Put it on a class or its method, not on an interface: the application won't start otherwise.
  */
 @Documented
 @Retention(RetentionPolicy.RUNTIME)
