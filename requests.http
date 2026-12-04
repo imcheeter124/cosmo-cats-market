@@ -184,3 +184,11 @@ Authorization: Bearer {{customerToken}}
 ### 26. Звіт без ключа (має бути 401 + WWW-Authenticate: ApiKey)
 GET http://localhost:8080/api/v1/reports/best-selling-products
 
+### 27. Космо-коти: прапорець cosmoCats увімкнений (має бути 200)
+GET http://localhost:8080/api/v1/cosmo-cats
+Authorization: Bearer {{customerToken}}
+
+### 28. Товари для кошенят: kittyProducts вимкнений за замовчуванням (має бути 404 feature-disabled)
+# Щоб увімкнути: FEATURE_KITTYPRODUCTS_ENABLED=true ./gradlew bootRun, тоді буде 200
+GET http://localhost:8080/api/v1/kitty-products
+Authorization: Bearer {{customerToken}}
