@@ -70,7 +70,8 @@ public class SecurityConfiguration {
                 // Order matters: the first matching rule wins
                 .authorizeHttpRequests(requests -> requests
                         .requestMatchers("/error").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/products/**", "/api/v1/categories/**",
+                                "/api/v1/cosmo-cats/**", "/api/v1/kitty-products/**")
                         .hasAnyRole("CUSTOMER", "ADMIN")
                         .requestMatchers("/api/v1/products/**").hasRole("ADMIN")
                         .requestMatchers("/api/v1/orders/**").hasAnyRole("CUSTOMER", "ADMIN")

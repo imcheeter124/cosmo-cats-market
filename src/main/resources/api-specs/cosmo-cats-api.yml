@@ -325,6 +325,48 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetail'
 
+  /api/v1/cosmo-cats:
+    get:
+      summary: Get cosmo cats
+      description: Available only while the cosmoCats feature toggle is on.
+      operationId: getCosmoCats
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: All cosmo cats
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/CosmoCatResponse'
+        '404':
+          $ref: '#/components/responses/FeatureNotAvailable'
+
+  /api/v1/kitty-products:
+    get:
+      summary: Get products for kittens
+      description: Available only while the kittyProducts feature toggle is on (off by default).
+      operationId: getKittyProducts
+      responses:
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '200':
+          description: All products for kittens
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/KittyProductResponse'
+        '404':
+          $ref: '#/components/responses/FeatureNotAvailable'
+
 components:
   securitySchemes:
     bearerAuth:
@@ -358,6 +400,18 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/ProblemDetail'
+    FeatureNotAvailable:
+      description: The feature is switched off by its feature toggle
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetail'
+          example:
+            type: https://cosmo-cats.market/errors/feature-disabled
+            title: Feature not available
+            status: 404
+            detail: Feature 'kittyProducts' is not available
+            instance: /api/v1/kitty-products
 
   schemas:
     ProductRequest:
@@ -548,3 +602,29 @@ components:
           type: integer
           format: int64
           example: 7
+
+    CosmoCatResponse:
+      type: object
+      required: [id, name, homePlanet]
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        name:
+          type: string
+          example: Luna
+        homePlanet:
+          type: string
+          example: Moon
+
+    KittyProductResponse:
+      type: object
+      required: [name, price]
+      properties:
+        name:
+          type: string
+          example: Mini Star Milk
+        price:
+          type: number
+          example: 4.99

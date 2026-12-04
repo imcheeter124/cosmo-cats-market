@@ -1,5 +1,6 @@
 package com.cosmocats.market.web.exception;
 
+import com.cosmocats.market.featuretoggle.exception.FeatureNotAvailableException;
 import com.cosmocats.market.service.exception.InvalidReferenceException;
 import com.cosmocats.market.service.exception.ResourceConflictException;
 import com.cosmocats.market.service.exception.ResourceNotFoundException;
@@ -35,11 +36,19 @@ public class GlobalExceptionHandler {
     private static final String MALFORMED_REQUEST_TYPE = "https://cosmo-cats.market/errors/malformed-request";
     private static final String UNAUTHORIZED_TYPE = "https://cosmo-cats.market/errors/unauthorized";
     private static final String FORBIDDEN_TYPE = "https://cosmo-cats.market/errors/forbidden";
+    private static final String FEATURE_DISABLED_TYPE = "https://cosmo-cats.market/errors/feature-disabled";
     private static final String INTERNAL_ERROR_TYPE = "https://cosmo-cats.market/errors/internal";
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ProblemDetail handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
         return buildProblem(HttpStatus.NOT_FOUND, NOT_FOUND_TYPE, "Resource not found", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(FeatureNotAvailableException.class)
+    public ProblemDetail handleFeatureNotAvailable(FeatureNotAvailableException ex, HttpServletRequest request) {
+        // For a client a switched-off feature looks the same as an endpoint that doesn't exist yet
+        return buildProblem(HttpStatus.NOT_FOUND, FEATURE_DISABLED_TYPE, "Feature not available", ex.getMessage(),
+                request);
     }
 
     @ExceptionHandler(InvalidReferenceException.class)
